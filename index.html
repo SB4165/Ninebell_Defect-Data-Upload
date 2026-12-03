@@ -1740,6 +1740,12 @@ async function editRow(x){
   m.querySelectorAll('[data-e]').forEach(el => f[el.dataset.e] = el.value.trim());
   f.qty = String(f.qty||'').replace(/\D/g,''); f.name = fmtName(f.name);
   if (f.vendor && !validVendor(f.vendor)) return msg('귀책을 확인해 주세요', `'${esc(f.vendor)}'은(는) 귀책 목록에 없는 이름이에요. 목록에서 골라 다시 수정해 주세요.`);
+  // 비밀번호를 먼저 받아 둠 → 저장(서버)을 기다리지 않고 바로 양식 복사 창 (틀리면 저장 때 다시 물어봄)
+  if (!sessionStorage.getItem('nc_pw')) {
+    const pw = await modal({ title:'비밀번호', body:'<p>수정·삭제·동기화는 비밀번호가 필요해요.</p>', input:{type:'password', placeholder:'비밀번호'}, buttons:[{label:'취소', value:null},{label:'확인', value:true, cls:'pri'}] });
+    if (!pw) return;
+    try { sessionStorage.setItem('nc_pw', pw); } catch(e) {}
+  }
   const save = (async () => {   // 저장은 뒤에서 진행 (양식 복사 창을 기다리게 하지 않음)
     try { const r = await api('update', { id:x.id, f, fp: await fpOf(f) }, true);
       if (r) { toast(x.synced ? '수정했어요 — 다음 동기화 때 시트에 반영돼요' : '수정했어요'); loadLedger(); } return r; }
@@ -1747,7 +1753,6 @@ async function editRow(x){
   })();
   // 동기화 안 된 건(대기·수정됨): 저장과 동시에 바로 양식 복사 창 (변환기 [복사]와 같은 양식)
   if (!x.synced || x.dirty) {
-    if (!sessionStorage.getItem('nc_pw')) await save;
     const ok = await modal({ title:'양식 복사', body:'<p>수정된 부적합 양식을 복사할까요?</p>', buttons:[{label:'아니오', value:false},{label:'양식 복사', value:true, cls:'pri'}] });
     if (ok) await copy(formatText(f));
   }
