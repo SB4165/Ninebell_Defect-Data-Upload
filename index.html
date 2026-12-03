@@ -1390,6 +1390,7 @@ function mockApi(a, d){   // 테스트(?mock=1)용 가짜 서버
   if (a==='statusRows') { if (!st.status) st.status = mockStatus(); return { ok:true, rows: st.status.rows.filter(r => key(r.proj) === key(d.proj)), marks: st.marks || (st.marks = {}) }; }
   if (a==='statusMark' || a==='statusUnmark') { if (!clean(d.by)) return { ok:false, error:'처리한 사람 이름이 없어요' }; st.marks ||= {}; if (a==='statusMark') st.marks[d.no] = { t: Date.now(), by: clean(d.by), team: String(d.team||'') }; else delete st.marks[d.no]; return { ok:true, marks: st.marks }; }
   if (a!=='list' && a!=='check' && a!=='add' && d.pw !== 'vnawlf') return { ok:false, error:'badpw' };
+  if (a==='auth') return { ok:true };
   if (a==='list') return { ok:true, items: JSON.parse(JSON.stringify(st.items)) };
   if (a==='check') return { ok:true, exists: st.fps.includes(d.fp) };
   if (a==='add') { if (st.fps.includes(d.fp)) return { ok:true, dup:true }; st.seq++; const it={ id:'WEB-TEST-'+String(st.seq).padStart(4,'0'), seq:st.seq, fp:d.fp, f:{...d.f}, synced:false, dirty:false }; st.items.push(it); st.fps.push(d.fp); it.created=Date.now(); st.hist.push({ id:it.id, seq:it.seq, created:it.created, f:{...d.f}, status:'wait', everSynced:false, log:[{t:it.created,a:'등록'}] }); return { ok:true, item:it }; }
@@ -1713,6 +1714,7 @@ function listCombo(input, html, ph, onPick){
   input.addEventListener('blur', () => setTimeout(() => dd.style.display = 'none', 150));
 }
 async function editRow(x){
+  if (!MOCK && !sessionStorage.getItem('nc_pw')) call('caps').catch(() => {});   // 서버 깨워 두기
   const f = { ...x.f }; f.plant = f.plant || '';
   const inpE = (k, lab, extra='') => `<label>${lab}</label><input data-e="${k}" value="${esc(f[k])}" ${extra}>`;
   const selE = (k, lab, arr) => `<label>${lab}</label><select data-e="${k}">${[...new Set([f[k], ...arr])].filter(v=>v!==undefined).map(v=>`<option${v===f[k]?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
@@ -1740,11 +1742,18 @@ async function editRow(x){
   m.querySelectorAll('[data-e]').forEach(el => f[el.dataset.e] = el.value.trim());
   f.qty = String(f.qty||'').replace(/\D/g,''); f.name = fmtName(f.name);
   if (f.vendor && !validVendor(f.vendor)) return msg('귀책을 확인해 주세요', `'${esc(f.vendor)}'은(는) 귀책 목록에 없는 이름이에요. 목록에서 골라 다시 수정해 주세요.`);
-  // 비밀번호를 먼저 받아 둠 → 저장(서버)을 기다리지 않고 바로 양식 복사 창 (틀리면 저장 때 다시 물어봄)
+  // 비밀번호: 가벼운 확인 요청(auth)으로 바로 검사 → 맞으면 바로 양식 복사 창, 저장은 뒤에서
+  //   (예전에는 무거운 저장(update) 응답으로 비밀번호를 확인해서 늦었음)
   if (!sessionStorage.getItem('nc_pw')) {
-    const pw = await modal({ title:'비밀번호', body:'<p>수정·삭제·동기화는 비밀번호가 필요해요.</p>', input:{type:'password', placeholder:'비밀번호'}, buttons:[{label:'취소', value:null},{label:'확인', value:true, cls:'pri'}] });
-    if (!pw) return;
-    try { sessionStorage.setItem('nc_pw', pw); } catch(e) {}
+    for (let tries = 0; ; tries++) {
+      const pw = await modal({ title:'비밀번호', body:'<p>수정·삭제·동기화는 비밀번호가 필요해요.</p>', input:{type:'password', placeholder:'비밀번호'}, buttons:[{label:'취소', value:null},{label:'확인', value:true, cls:'pri'}] });
+      if (!pw) return;
+      const r = await call('auth', { pw }).catch(err => ({ ok:false, error: err.message }));
+      if (r && r.ok) { try { sessionStorage.setItem('nc_pw', pw); } catch(e) {} break; }
+      if (r && r.error !== 'badpw') return msg('오류', esc(r.error || '서버 오류'));
+      if (tries >= 2) return msg('비밀번호가 틀렸어요', '수정하지 않았어요. 비밀번호를 확인한 뒤 다시 해 주세요.');
+      await msg('비밀번호가 틀렸어요', '비밀번호를 다시 확인해 주세요.');
+    }
   }
   const save = (async () => {   // 저장은 뒤에서 진행 (양식 복사 창을 기다리게 하지 않음)
     try { const r = await api('update', { id:x.id, f, fp: await fpOf(f) }, true);
