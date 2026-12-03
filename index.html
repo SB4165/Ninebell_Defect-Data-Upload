@@ -130,7 +130,7 @@ table.led td.ck,table.led th.ck{width:28px;padding-right:0}
 table.led tr.sel td{background:#fff8c5}
 .btn.danger{color:var(--err);border-color:#f1aeb5}
 .twrap{overflow-x:auto;border:1px solid var(--bd);border-radius:6px;background:var(--bg)}
-table.led{border-collapse:collapse;font-size:12.5px;min-width:1500px;width:100%}
+table.led{border-collapse:collapse;font-size:12.5px;min-width:2000px;width:100%}
 table.led th,table.led td{border-bottom:1px solid var(--bd2);padding:6px 8px;text-align:left;vertical-align:top;white-space:nowrap}
 table.led th{background:var(--bg2);position:sticky;top:0;font-weight:600;color:var(--mut)}
 table.led td.wrap{white-space:normal;min-width:180px;max-width:320px}
@@ -196,6 +196,20 @@ table.stt td.wrap{min-width:200px}
 table.led td.log{white-space:normal;min-width:200px;font-size:11.5px;color:var(--mut);line-height:1.55}
 table.led td.log b{color:var(--fg);font-weight:600}
 .lbar select{width:auto}
+/* 제어요청 탭 */
+#tab-ctrl main{max-width:680px;margin:0 auto}
+.ctrl-form{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 10px;align-items:center;max-width:680px}
+.ctrl-form label{font-size:12px;color:var(--mut);font-weight:600}
+.ctrl-form .seg2{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;width:100%}
+.ctrl-form .seg2 button{flex:1;font:inherit;font-size:13px;background:var(--bg2);border:0;padding:7px 4px;color:var(--mut);cursor:pointer}
+.ctrl-form .seg2 button+button{border-left:1px solid var(--bd)}
+.ctrl-form .seg2 button.on{background:var(--acc-bg);color:var(--acc);font-weight:600}
+.ctrl-ask{margin-top:12px;padding:12px;background:var(--warn-bg);border:1px solid #e6d27a;border-radius:8px;display:none}
+.ctrl-ask h4{margin:0 0 8px;font-size:13px;color:var(--warn)}
+.ctrl-ask .cq{margin-bottom:8px;font-size:13px}
+.ctrl-ask .cq label{font-weight:600}
+.ctrl-ask .cq .seg2{max-width:200px}
+.ctrl-out pre{background:var(--bg2);border:1px solid var(--bd2);border-radius:6px;padding:10px 12px;white-space:pre-wrap;word-break:break-all;font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,'Noto Sans KR',monospace;min-height:120px;margin:0}
 /* 개선요청 탭 */
 .rqform{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px 10px;align-items:start}
 .rqform label{font-size:12px;color:var(--mut);font-weight:600;padding-top:6px}
@@ -248,6 +262,7 @@ select.rst{width:auto;font-size:12px;font-weight:600;padding:3px 6px;border-radi
   <button type="button" data-tab="conv" class="on"><span class="tpre">부적합 </span>양식 변환기</button>
   <button type="button" data-tab="ledger"><span class="tpre">부적합 </span>관리대장 업로드<span class="badge" id="ledBadge" style="display:none"></span></button>
   <button type="button" data-tab="stat">처리현황</button>
+  <button type="button" data-tab="ctrl">제어요청</button>
   <button type="button" data-tab="req">개선요청<span class="badge" id="reqBadge" style="display:none"></span></button>
 </nav>
 <main id="tab-conv">
@@ -303,6 +318,62 @@ select.rst{width:auto;font-size:12px;font-weight:600;padding:3px 6px;border-radi
         <th>분류 (대 &gt; 중 &gt; 소)</th><th>구분</th><th>발견자</th><th>담당자(발행자)</th><th>불량내용</th><th>조치사항</th><th>비고</th><th>처리 기록</th>
       </tr></thead><tbody id="histBody"></tbody></table></div>
       <p class="mut" style="margin:8px 0 0">· 사이트·구글시트에서 지워도 이력은 남아요 · 구글시트 칸은 지금 시트의 V열(동기화 고유번호)을 찾아 보여줘요 · 보기는 비밀번호 없이 가능</p>
+    </div>
+  </section>
+</main>
+<main id="tab-ctrl" style="display:none">
+  <section class="box">
+    <div class="box-h"><h2>제어요청 입력</h2><span class="mut">제어 관련 이슈 요청 메시지를 작성해요</span></div>
+    <div class="box-b">
+      <div class="ctrl-form">
+        <label>1. 사업장</label>
+        <div class="seg2" id="ctrl-plant">
+          <button type="button" data-p="성남">성남</button>
+          <button type="button" data-p="동탄">동탄</button>
+        </div>
+        <label>2. 발견 날짜</label>
+        <span class="dbox"><input id="ctrl-found-date" class="dt" autocomplete="off" placeholder="오늘"><button type="button" class="cal" title="달력에서 고르기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4.75 0a.75.75 0 0 1 .75.75V2h5V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25V3.75C1 2.784 1.784 2 2.75 2H4V.75A.75.75 0 0 1 4.75 0ZM2.5 7.5v6.75c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V7.5Zm10.75-4H2.75a.25.25 0 0 0-.25.25V6h11V3.75a.25.25 0 0 0-.25-.25Z"/></svg></button><input type="date" class="calpick" tabindex="-1" aria-hidden="true"></span>
+        <label>3. 요청 날짜</label>
+        <span class="dbox"><input id="ctrl-req-date" class="dt" autocomplete="off" placeholder="오늘"><button type="button" class="cal" title="달력에서 고르기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M4.75 0a.75.75 0 0 1 .75.75V2h5V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75v10.5A1.75 1.75 0 0 1 13.25 16H2.75A1.75 1.75 0 0 1 1 14.25V3.75C1 2.784 1.784 2 2.75 2H4V.75A.75.75 0 0 1 4.75 0ZM2.5 7.5v6.75c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25V7.5Zm10.75-4H2.75a.25.25 0 0 0-.25.25V6h11V3.75a.25.25 0 0 0-.25-.25Z"/></svg></button><input type="date" class="calpick" tabindex="-1" aria-hidden="true"></span>
+        <label>4. 프로젝트 발주명</label>
+        <div class="combo"><input id="ctrl-proj" autocomplete="off" placeholder="프로젝트명 검색"><div class="dd dd3" id="ctrl-proj-dd"></div></div>
+        <label>5. 장비타입</label>
+        <input id="ctrl-type" autocomplete="off" placeholder="프로젝트 선택 시 자동 입력">
+        <label>6. 발견자(요청자)</label>
+        <div class="combo"><input id="ctrl-finder" autocomplete="off" placeholder="초성 검색 가능 (예: ㄱㅅㅂ)"><div class="dd" id="ctrl-finder-dd"></div></div>
+        <label>7. 증상</label>
+        <textarea id="ctrl-symptom" rows="2" placeholder="증상을 입력해 주세요"></textarea>
+        <label>8. 발생시점</label>
+        <div class="seg2" id="ctrl-when">
+          <button type="button" data-w="제조공정">제조공정</button>
+          <button type="button" data-w="품질검수">품질검수</button>
+        </div>
+        <label>9. P.S</label>
+        <input id="ctrl-ps" autocomplete="off" placeholder="필요할 때만 입력">
+      </div>
+      <!-- ECP 장비 추가 점검 항목 -->
+      <div class="ctrl-ask" id="ctrl-ecp-ask">
+        <h4>⚠️ ECP 장비 — 추가 점검 확인</h4>
+        <div class="cq">
+          <div style="margin-bottom:4px"><label>Arm 떨림 시 Low Link 벨트 점검</label></div>
+          <div class="seg2" id="ctrl-ecp-ll"><button type="button" data-eq="ll-ok">OK</button><button type="button" data-eq="ll-no">미점검</button></div>
+        </div>
+        <div class="cq">
+          <div style="margin-bottom:4px"><label>Arm 떨림 시 Upper Link 벨트 점검</label></div>
+          <div class="seg2" id="ctrl-ecp-ul"><button type="button" data-eq="ul-ok">OK</button><button type="button" data-eq="ul-no">미점검</button></div>
+        </div>
+        <div class="cq">
+          <div style="margin-bottom:4px"><label>해당 Link 볼트 점검</label></div>
+          <div class="seg2" id="ctrl-ecp-bolt"><button type="button" data-eq="bolt-ok">OK</button><button type="button" data-eq="bolt-no">미점검</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="box ctrl-out">
+    <div class="box-h"><h2>메시지</h2><span class="mut">복사해서 붙여넣기</span></div>
+    <div class="box-b">
+      <pre id="ctrl-out"></pre>
+      <button class="btn pri" id="ctrl-copy" type="button" style="width:100%;margin-top:10px;padding:12px;font-size:16px">복사</button>
     </div>
   </section>
 </main>
@@ -1393,11 +1464,13 @@ function showTab(t){
   $('#tab-ledger').style.display = t === 'ledger' ? '' : 'none';
   $('#tab-req').style.display = t === 'req' ? '' : 'none';
   $('#tab-stat').style.display = t === 'stat' ? '' : 'none';
+  $('#tab-ctrl').style.display = t === 'ctrl' ? '' : 'none';
   store.set('nc_tab', t);
   clearInterval(ledTimer);
   if (t === 'ledger') { loadLedger(); ledTimer = setInterval(() => { if (!document.hidden && !document.querySelector('.modal')) loadLedger(); }, 10000); }
   if (t === 'stat') stLoad();
   if (t === 'req') { renderReqForm(); loadReq(); ledTimer = setInterval(() => { if (!document.hidden && !document.querySelector('.modal')) loadReq(); }, 15000); }
+  if (t === 'ctrl') ctrlInit();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 async function loadLedger(){
@@ -1653,7 +1726,40 @@ async function editRow(x){
   m.querySelectorAll('[data-e]').forEach(el => f[el.dataset.e] = el.value.trim());
   f.qty = String(f.qty||'').replace(/\D/g,''); f.name = fmtName(f.name);
   if (f.vendor && !validVendor(f.vendor)) return msg('귀책을 확인해 주세요', `'${esc(f.vendor)}'은(는) 귀책 목록에 없는 이름이에요. 목록에서 골라 다시 수정해 주세요.`);
-  try { const r = await api('update', { id:x.id, f, fp: await fpOf(f) }, true); if (r) { toast(x.synced ? '수정했어요 — 다음 동기화 때 시트에 반영돼요' : '수정했어요'); loadLedger(); } }
+  try {
+    const r = await api('update', { id:x.id, f, fp: await fpOf(f) }, true);
+    if (r) {
+      toast(x.synced ? '수정했어요 — 다음 동기화 때 시트에 반영돼요' : '수정했어요');
+      loadLedger();
+      // 동기화되지 않은 건(대기·수정됨)은 양식 복사 제안
+      if (!x.synced || x.dirty) {
+        const copyOk = await modal({ title:'양식 복사', body:`<p>수정된 내용을 메시지 형식으로 복사할까요?</p>`, buttons:[{label:'아니오', value:false},{label:'복사', value:true, cls:'pri'}] });
+        if (copyOk) {
+          const lines = [
+            `1. 사업장 : ${f.plant||''}`,
+            `2. 발생일 : ${f.date||''}`,
+            `3. 프로젝트 발주명 : ${f.proj||''}`,
+            `4. 장비타입 : ${f.type||''}`,
+            `5. 품명 : ${f.name||''}`,
+            `6. 품번 : ${f.pn||''}`,
+            `7. 수량 : ${f.qty||''}`,
+            `8. 귀책 : ${f.vendor||''}`,
+            `9. 대분류 : ${f.b||''}`,
+            `10. 중분류 : ${f.m||''}`,
+            `11. 소분류 : ${f.s||''}`,
+            `12. 구분 : ${f.when||''}`,
+            `13. 발견자 : ${f.finder||''}`,
+            `14. 담당자 : ${f.pub||''}`,
+            `15. 불량내용 : ${f.text||''}`,
+            `16. 조치사항 : ${f.act||''}`,
+            `17. 비고 : ${f.ps||''}`,
+          ].join('\n');
+          try { await navigator.clipboard.writeText(lines); toast('복사했어요'); }
+          catch(e) { const ta = document.createElement('textarea'); ta.value = lines; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('복사했어요'); } catch(_) { toast('복사하지 못했어요'); } ta.remove(); }
+        }
+      }
+    }
+  }
   catch(err) { msg('오류', esc(err.message)); }
 }
 async function doSync(range){
@@ -1953,6 +2059,115 @@ $('#rqBody').addEventListener('click', async e => {
   } catch(err) { msg('오류', esc(err.message)); }
 });
 
+/* ================== 제어요청 탭 ================== */
+const CTRL = { plant:'', foundDate:'', reqDate:'', proj:'', type:'', finder:'', symptom:'', when:'', ps:'', ecpLL:'', ecpUL:'', ecpBolt:'' };
+function ctrlToday(){
+  const d = new Date(); return `${d.getFullYear()}.${two(d.getMonth()+1)}.${two(d.getDate())}`;
+}
+let ctrlInited = false;
+function ctrlInit(){
+  if (ctrlInited) return; ctrlInited = true;
+  // 날짜 기본값
+  const today = ctrlToday();
+  $('#ctrl-found-date').value = today; CTRL.foundDate = today;
+  $('#ctrl-req-date').value = today; CTRL.reqDate = today;
+  // 날짜 칸 연결
+  dateInput($('#ctrl-found-date'), () => { CTRL.foundDate = $('#ctrl-found-date').value; ctrlRender(); });
+  dateInput($('#ctrl-req-date'), () => { CTRL.reqDate = $('#ctrl-req-date').value; ctrlRender(); });
+  // 사업장
+  $('#ctrl-plant').addEventListener('click', e => {
+    const b = e.target.closest('[data-p]'); if (!b) return;
+    CTRL.plant = b.dataset.p; ctrlRefreshPlant(); ctrlRender();
+  });
+  // 발생시점
+  $('#ctrl-when').addEventListener('click', e => {
+    const b = e.target.closest('[data-w]'); if (!b) return;
+    CTRL.when = b.dataset.w; ctrlRefreshWhen(); ctrlRender();
+  });
+  // ECP 점검 버튼
+  ['#ctrl-ecp-ll','#ctrl-ecp-ul','#ctrl-ecp-bolt'].forEach(id => {
+    document.querySelector(id).addEventListener('click', e => {
+      const b = e.target.closest('[data-eq]'); if (!b) return;
+      const k = b.dataset.eq; // ll-ok, ll-no, ul-ok, ul-no, bolt-ok, bolt-no
+      const [part, val] = k.split('-');
+      if (part === 'll') CTRL.ecpLL = val;
+      else if (part === 'ul') CTRL.ecpUL = val;
+      else CTRL.ecpBolt = val;
+      ctrlRefreshEcp(); ctrlBuildPs(); ctrlRender();
+    });
+  });
+  // 프로젝트 콤보
+  listCombo($('#ctrl-proj'), projDDHtml, '프로젝트 검색 (예: ECP3)', t => {
+    CTRL.type = t || ''; $('#ctrl-type').value = CTRL.type;
+    ctrlCheckEcp(); ctrlRender();
+  });
+  $('#ctrl-proj').addEventListener('input', () => {
+    CTRL.proj = $('#ctrl-proj').value; ctrlCheckEcp(); ctrlRender();
+  });
+  $('#ctrl-proj').addEventListener('blur', () => { CTRL.proj = $('#ctrl-proj').value; ctrlCheckEcp(); ctrlRender(); });
+  // TYPE 직접 수정
+  $('#ctrl-type').addEventListener('input', () => { CTRL.type = $('#ctrl-type').value; ctrlCheckEcp(); ctrlRender(); });
+  // 발견자
+  listCombo($('#ctrl-finder'),
+    q => nameMatches(q, S.finders).map((n,j) => `<div data-v="${esc(n)}" class="${j===0?'act':''}">${esc(n)}</div>`).join('') || '<div><small>명단에 없음 — 그대로 입력돼요</small></div>',
+    '초성 검색 가능 (예: ㄱㅅㅂ)');
+  $('#ctrl-finder').addEventListener('input', () => { CTRL.finder = $('#ctrl-finder').value; ctrlRender(); });
+  $('#ctrl-finder').addEventListener('blur', () => { CTRL.finder = $('#ctrl-finder').value; ctrlRender(); });
+  // 증상
+  $('#ctrl-symptom').addEventListener('input', () => { CTRL.symptom = $('#ctrl-symptom').value; ctrlRender(); });
+  // P.S
+  $('#ctrl-ps').addEventListener('input', () => { CTRL.ps = $('#ctrl-ps').value; ctrlRender(); });
+  ctrlRender();
+}
+function ctrlRefreshPlant(){
+  $('#ctrl-plant').querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === CTRL.plant));
+}
+function ctrlRefreshWhen(){
+  $('#ctrl-when').querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', b.dataset.w === CTRL.when));
+}
+function ctrlRefreshEcp(){
+  $('#ctrl-ecp-ll').querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('on', b.dataset.eq === 'll-' + CTRL.ecpLL));
+  $('#ctrl-ecp-ul').querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('on', b.dataset.eq === 'ul-' + CTRL.ecpUL));
+  $('#ctrl-ecp-bolt').querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('on', b.dataset.eq === 'bolt-' + CTRL.ecpBolt));
+}
+function ctrlCheckEcp(){
+  // 프로젝트명 또는 TYPE이 ECP로 시작하면 추가 점검 질문 표시
+  const proj = CTRL.proj || '', type = CTRL.type || '';
+  const isEcp = /^ECP/i.test(proj.trim()) || /^ECP/i.test(type.trim());
+  $('#ctrl-ecp-ask').style.display = isEcp ? '' : 'none';
+  if (!isEcp) { CTRL.ecpLL = ''; CTRL.ecpUL = ''; CTRL.ecpBolt = ''; ctrlRefreshEcp(); }
+}
+function ctrlBuildPs(){
+  // ECP 점검 모두 OK면 P.S에 자동 기재 (기존 P.S 값을 덮어쓰지 않고, ECP 메모만 삽입/제거)
+  const ecp = /^ECP/i.test(CTRL.proj.trim()) || /^ECP/i.test(CTRL.type.trim());
+  if (!ecp) return;
+  const allOk = CTRL.ecpLL === 'ok' && CTRL.ecpUL === 'ok' && CTRL.ecpBolt === 'ok';
+  const ecpNote = 'Arm 떨림 시 Low Link , Upper Link 벨트, 해당 Link 볼트 점검완료';
+  const cur = $('#ctrl-ps').value.replace(ecpNote, '').replace(/^,\s*|,\s*$|\s*,\s*/g, '').trim();
+  const next = allOk ? (cur ? cur + ', ' + ecpNote : ecpNote) : cur;
+  $('#ctrl-ps').value = next; CTRL.ps = next;
+}
+function ctrlRender(){
+  const proj = $('#ctrl-proj').value; const type = $('#ctrl-type').value;
+  CTRL.proj = proj; CTRL.type = type;
+  const lines = [
+    `1. 사업장 : ${CTRL.plant}`,
+    `2. 발견 날짜 : ${CTRL.foundDate}`,
+    `3. 요청 날짜 : ${CTRL.reqDate}`,
+    `4. 프로젝트 발주명 : ${CTRL.proj}`,
+    `5. 장비타입 : ${CTRL.type}`,
+    `6. 발견자(요청자) : ${CTRL.finder}`,
+    `7. 증상 : ${CTRL.symptom}`,
+    `9. 발생시점 : ${CTRL.when}`,
+    `10. P.S : ${CTRL.ps}`,
+  ];
+  $('#ctrl-out').textContent = lines.join('\n');
+}
+$('#ctrl-copy').onclick = async () => {
+  const t = $('#ctrl-out').textContent;
+  try { await navigator.clipboard.writeText(t); toast('복사했어요'); }
+  catch(e) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('복사했어요'); } catch(_) { toast('복사하지 못했어요'); } ta.remove(); }
+};
 /* ================== 웹앱 설치 ================== */
 // 크롬·엣지·삼성 인터넷: 설치 창을 바로 띄움 / 아이폰·아이패드(사파리): 홈 화면에 추가 방법 안내
 // 메신저 안에서 열린 경우: 설치가 안 되므로 기본 브라우저로 여는 방법 안내 / 이미 앱으로 열었으면 버튼 숨김
