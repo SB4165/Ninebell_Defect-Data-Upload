@@ -130,7 +130,7 @@ table.led td.ck,table.led th.ck{width:28px;padding-right:0}
 table.led tr.sel td{background:#fff8c5}
 .btn.danger{color:var(--err);border-color:#f1aeb5}
 .twrap{overflow-x:auto;border:1px solid var(--bd);border-radius:6px;background:var(--bg)}
-table.led{border-collapse:collapse;font-size:12.5px;min-width:2000px;width:100%}
+table.led{border-collapse:collapse;font-size:12.5px;min-width:1500px;width:100%}
 table.led th,table.led td{border-bottom:1px solid var(--bd2);padding:6px 8px;text-align:left;vertical-align:top;white-space:nowrap}
 table.led th{background:var(--bg2);position:sticky;top:0;font-weight:600;color:var(--mut)}
 table.led td.wrap{white-space:normal;min-width:180px;max-width:320px}
@@ -138,6 +138,17 @@ table.led tr.done td{color:var(--mut)}
 .st{font-size:11px;font-weight:600;border-radius:2em;padding:1px 8px}
 .st.wait{background:var(--warn-bg);color:var(--warn)} .st.done{background:var(--ok-bg);color:var(--ok)} .st.dirty{background:var(--acc-bg);color:var(--acc)}
 .st.del{background:var(--bg2);color:var(--mut);border:1px solid var(--bd)} .st.gone{background:var(--err-bg);color:var(--err)}
+/* 관리대장 대기 목록: 화면 폭 전체 사용 + 칸 안 줄바꿈 → 관리 열까지 한 화면에 */
+#tab-ledger{max-width:none;padding-left:12px;padding-right:12px}
+table.led.fit{min-width:0;table-layout:auto;font-size:12px}
+table.led.fit th,table.led.fit td{white-space:normal;word-break:keep-all;overflow-wrap:normal;padding:5px 5px}
+table.led.fit td{overflow-wrap:anywhere}
+table.led.fit td:is(:nth-child(2),:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(10),:nth-child(15),:nth-child(16),:nth-child(17),:nth-child(19)),table.led.fit th:is(:nth-child(2),:nth-child(4),:nth-child(10),:nth-child(15),:nth-child(16)){white-space:nowrap}
+table.led.fit td.wrap{min-width:140px;max-width:none}
+table.led.fit th:last-child,table.led.fit td:last-child{position:sticky;right:0;background:var(--bg);box-shadow:-1px 0 0 var(--bd2);white-space:nowrap}
+table.led.fit th:last-child{background:var(--bg2)}
+table.led.fit tr.sel td:last-child{background:#fff8c5}
+table.led.fit td.mg .btn{display:block;width:100%;margin:0 0 3px}
 /* 처리현황 탭 */
 .stsearch{max-width:420px}
 .stres{margin-top:14px;border-top:1px dashed var(--bd2);padding-top:12px}
@@ -200,10 +211,13 @@ table.led td.log b{color:var(--fg);font-weight:600}
 #tab-ctrl main{max-width:680px;margin:0 auto}
 .ctrl-form{display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 10px;align-items:center;max-width:680px}
 .ctrl-form label{font-size:12px;color:var(--mut);font-weight:600}
-.ctrl-form .seg2{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;width:100%}
-.ctrl-form .seg2 button{flex:1;font:inherit;font-size:13px;background:var(--bg2);border:0;padding:7px 4px;color:var(--mut);cursor:pointer}
-.ctrl-form .seg2 button+button{border-left:1px solid var(--bd)}
-.ctrl-form .seg2 button.on{background:var(--acc-bg);color:var(--acc);font-weight:600}
+#tab-ctrl .seg2{display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;width:100%}
+#tab-ctrl .seg2 button{flex:1;font:inherit;font-size:13px;background:var(--bg2);border:0;padding:7px 4px;color:var(--mut);cursor:pointer}
+#tab-ctrl .seg2 button+button{border-left:1px solid var(--bd)}
+#tab-ctrl .seg2 button.on{background:var(--acc-bg);color:var(--acc);font-weight:600}
+#tab-ctrl .seg2.need{border:2px dashed #d1242f}
+#tab-ctrl .seg2 button.on::before{content:'✓ '}
+.ctrl-ask .seg2 button.on::before{content:'✓ '}
 .ctrl-ask{margin-top:12px;padding:12px;background:var(--warn-bg);border:1px solid #e6d27a;border-radius:8px;display:none}
 .ctrl-ask h4{margin:0 0 8px;font-size:13px;color:var(--warn)}
 .ctrl-ask .cq{margin-bottom:8px;font-size:13px}
@@ -260,9 +274,9 @@ select.rst{width:auto;font-size:12px;font-weight:600;padding:3px 6px;border-radi
 </div></header>
 <nav class="tabs" id="tabs">
   <button type="button" data-tab="conv" class="on"><span class="tpre">부적합 </span>양식 변환기</button>
+  <button type="button" data-tab="ctrl">제어요청</button>
   <button type="button" data-tab="ledger"><span class="tpre">부적합 </span>관리대장 업로드<span class="badge" id="ledBadge" style="display:none"></span></button>
   <button type="button" data-tab="stat">처리현황</button>
-  <button type="button" data-tab="ctrl">제어요청</button>
   <button type="button" data-tab="req">개선요청<span class="badge" id="reqBadge" style="display:none"></span></button>
 </nav>
 <main id="tab-conv">
@@ -299,7 +313,7 @@ select.rst{width:auto;font-size:12px;font-weight:600;padding:3px 6px;border-radi
         <span class="mut" style="margin-left:6px">선택한 건</span> <button class="btn pri sm" id="syncSel" disabled>선택 동기화</button> <button class="btn sm" id="unsyncSel" disabled>동기화 취소</button> <button class="btn sm danger" id="delSel" disabled>선택 삭제</button>
         <button class="btn sm danger" id="delSynced" style="margin-left:auto">동기화 완료건 일괄삭제</button>
 </div>
-      <div class="twrap"><table class="led"><thead><tr>
+      <div class="twrap"><table class="led fit"><thead><tr>
         <th class="ck"><input type="checkbox" id="ledAll" title="보이는 건 전체 선택"></th><th>No.</th><th>상태</th><th>사업장</th><th>발생일</th><th>발주 프로젝트명</th><th>TYPE / PO No.</th><th>품명</th><th>품번</th><th>수량</th><th>귀책업체</th>
         <th>대분류</th><th>중분류</th><th>소분류</th><th>구분</th><th>발견자</th><th>담당자(발행자)</th><th>불량내용</th><th>조치사항</th><th>비고</th><th>관리</th>
       </tr></thead><tbody id="ledBody"></tbody></table></div>
@@ -343,12 +357,12 @@ select.rst{width:auto;font-size:12px;font-weight:600;padding:3px 6px;border-radi
         <div class="combo"><input id="ctrl-finder" autocomplete="off" placeholder="초성 검색 가능 (예: ㄱㅅㅂ)"><div class="dd" id="ctrl-finder-dd"></div></div>
         <label>7. 증상</label>
         <textarea id="ctrl-symptom" rows="2" placeholder="증상을 입력해 주세요"></textarea>
-        <label>8. 발생시점</label>
+        <label>9. 발생시점</label>
         <div class="seg2" id="ctrl-when">
           <button type="button" data-w="제조공정">제조공정</button>
           <button type="button" data-w="품질검수">품질검수</button>
         </div>
-        <label>9. P.S</label>
+        <label>10. P.S</label>
         <input id="ctrl-ps" autocomplete="off" placeholder="필요할 때만 입력">
       </div>
       <!-- ECP 장비 추가 점검 항목 -->
@@ -1494,7 +1508,7 @@ function renderLedger(){
   $('#ledBody').innerHTML = rows.map((x, i) => { const f = x.f, st = x.dirty ? '<span class="st dirty">수정됨</span>' : x.synced ? '<span class="st done">동기화 완료</span>' : '<span class="st wait">대기</span>', on = S.ledSel.has(x.id);
     return `<tr class="${x.synced && !x.dirty ? 'done' : ''}${on ? ' sel' : ''}" data-id="${esc(x.id)}"><td class="ck"><input type="checkbox" data-sel${on ? ' checked' : ''}></td><td>${i+1}</td><td>${st}</td><td>${esc(f.plant||'')}</td><td>${esc(f.date)}</td><td>${esc(f.proj)}</td><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td>${esc(f.pn)}</td><td>${esc(f.qty)}</td><td>${esc(f.vendor)}</td>
       <td>${esc(f.b)}</td><td>${esc(f.m)}</td><td>${esc(f.s)}</td><td>${esc(f.when)}</td><td>${esc(f.finder)}</td><td>${esc(f.pub)}</td><td class="wrap">${esc(f.text)}</td><td>${esc(f.act)}</td><td class="wrap">${esc(f.ps)}</td>
-      <td><button class="btn sm" data-ed>수정</button> <button class="btn sm danger" data-rm>삭제</button></td></tr>`; }).join('');
+      <td class="mg"><button class="btn sm" data-ed>수정</button><button class="btn sm danger" data-rm>삭제</button></td></tr>`; }).join('');
 }
 $('#ledRefresh').onclick = () => S.ledView === 'hist' ? loadHist() : loadLedger();
 // 대기 목록: 발생일 기간을 넣으면 그 기간 건만 보임 (조건부 동기화 대상과 같음)
@@ -1706,7 +1720,7 @@ async function editRow(x){
   const body = `<div class="efrm">
     ${selE('plant','사업장', CONFIG.PLANTS)}${inpE('date','발생일','placeholder="2026.10.03"')}${inpE('proj','발주 프로젝트명')}${inpE('type','TYPE / PO No.')}${inpE('name','품명')}${inpE('pn','품번')}${inpE('qty','수량','inputmode="numeric"')}
     ${inpE('vendor','귀책업체')}${selE('b','대분류', bigs)}${selE('m','중분류', Object.keys(S.tree[f.b]||{}))}${selE('s','소분류', (S.tree[f.b]||{})[f.m]||[])}
-    ${selE('when','구분', ['수입','공정','출하'])}${inpE('finder','발견자')}${selE('pub','담당자(발행자)', S.pubs)}${inpE('text','불량내용')}${inpE('act','조치사항')}${inpE('ps','비고')}</div>`;
+    ${selE('when','구분', ['수입','공정','출하'])}${inpE('finder','발견자')}${selE('pub','담당자(발행자)', S.pubs)}${inpE('text','불량내용')}${selE('act','조치사항', ['', ...CONFIG.ACTIONS.map(a => a[0])])}${inpE('ps','비고')}</div>`;
   modal.onOpen = m => {   // 대분류 → 중분류 → 소분류 연동
     const g = k => m.querySelector(`[data-e="${k}"]`);
     const fill = (el, arr) => { el.innerHTML = arr.map(v=>`<option>${esc(v)}</option>`).join(''); };
@@ -1726,41 +1740,18 @@ async function editRow(x){
   m.querySelectorAll('[data-e]').forEach(el => f[el.dataset.e] = el.value.trim());
   f.qty = String(f.qty||'').replace(/\D/g,''); f.name = fmtName(f.name);
   if (f.vendor && !validVendor(f.vendor)) return msg('귀책을 확인해 주세요', `'${esc(f.vendor)}'은(는) 귀책 목록에 없는 이름이에요. 목록에서 골라 다시 수정해 주세요.`);
-  try {
-    const r = await api('update', { id:x.id, f, fp: await fpOf(f) }, true);
-    if (r) {
-      toast(x.synced ? '수정했어요 — 다음 동기화 때 시트에 반영돼요' : '수정했어요');
-      loadLedger();
-      // 동기화되지 않은 건(대기·수정됨)은 양식 복사 제안
-      if (!x.synced || x.dirty) {
-        const copyOk = await modal({ title:'양식 복사', body:`<p>수정된 내용을 메시지 형식으로 복사할까요?</p>`, buttons:[{label:'아니오', value:false},{label:'복사', value:true, cls:'pri'}] });
-        if (copyOk) {
-          const lines = [
-            `1. 사업장 : ${f.plant||''}`,
-            `2. 발생일 : ${f.date||''}`,
-            `3. 프로젝트 발주명 : ${f.proj||''}`,
-            `4. 장비타입 : ${f.type||''}`,
-            `5. 품명 : ${f.name||''}`,
-            `6. 품번 : ${f.pn||''}`,
-            `7. 수량 : ${f.qty||''}`,
-            `8. 귀책 : ${f.vendor||''}`,
-            `9. 대분류 : ${f.b||''}`,
-            `10. 중분류 : ${f.m||''}`,
-            `11. 소분류 : ${f.s||''}`,
-            `12. 구분 : ${f.when||''}`,
-            `13. 발견자 : ${f.finder||''}`,
-            `14. 담당자 : ${f.pub||''}`,
-            `15. 불량내용 : ${f.text||''}`,
-            `16. 조치사항 : ${f.act||''}`,
-            `17. 비고 : ${f.ps||''}`,
-          ].join('\n');
-          try { await navigator.clipboard.writeText(lines); toast('복사했어요'); }
-          catch(e) { const ta = document.createElement('textarea'); ta.value = lines; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('복사했어요'); } catch(_) { toast('복사하지 못했어요'); } ta.remove(); }
-        }
-      }
-    }
+  const save = (async () => {   // 저장은 뒤에서 진행 (양식 복사 창을 기다리게 하지 않음)
+    try { const r = await api('update', { id:x.id, f, fp: await fpOf(f) }, true);
+      if (r) { toast(x.synced ? '수정했어요 — 다음 동기화 때 시트에 반영돼요' : '수정했어요'); loadLedger(); } return r; }
+    catch(err) { msg('오류', esc(err.message)); return null; }
+  })();
+  // 동기화 안 된 건(대기·수정됨): 저장과 동시에 바로 양식 복사 창 (변환기 [복사]와 같은 양식)
+  if (!x.synced || x.dirty) {
+    if (!sessionStorage.getItem('nc_pw')) await save;
+    const ok = await modal({ title:'양식 복사', body:'<p>수정된 부적합 양식을 복사할까요?</p>', buttons:[{label:'아니오', value:false},{label:'양식 복사', value:true, cls:'pri'}] });
+    if (ok) await copy(formatText(f));
   }
-  catch(err) { msg('오류', esc(err.message)); }
+  await save;
 }
 async function doSync(range){
   const from = range ? $('#syncFrom').value : '', to = range ? $('#syncTo').value : '';
@@ -2098,13 +2089,12 @@ function ctrlInit(){
   });
   // 프로젝트 콤보
   listCombo($('#ctrl-proj'), projDDHtml, '프로젝트 검색 (예: ECP3)', t => {
-    CTRL.type = t || ''; $('#ctrl-type').value = CTRL.type;
+    if (t) $('#ctrl-type').value = t;
     ctrlCheckEcp(); ctrlRender();
   });
-  $('#ctrl-proj').addEventListener('input', () => {
-    CTRL.proj = $('#ctrl-proj').value; ctrlCheckEcp(); ctrlRender();
-  });
-  $('#ctrl-proj').addEventListener('blur', () => { CTRL.proj = $('#ctrl-proj').value; ctrlCheckEcp(); ctrlRender(); });
+  const projType = () => { const p = (S.proj || []).find(x => x.k === key($('#ctrl-proj').value)); if (p) $('#ctrl-type').value = p.type; };
+  $('#ctrl-proj').addEventListener('input', () => { projType(); ctrlCheckEcp(); ctrlRender(); });
+  $('#ctrl-proj').addEventListener('blur', () => setTimeout(() => { projType(); ctrlCheckEcp(); ctrlRender(); }, 200));
   // TYPE 직접 수정
   $('#ctrl-type').addEventListener('input', () => { CTRL.type = $('#ctrl-type').value; ctrlCheckEcp(); ctrlRender(); });
   // 발견자
@@ -2130,26 +2120,25 @@ function ctrlRefreshEcp(){
   $('#ctrl-ecp-ul').querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('on', b.dataset.eq === 'ul-' + CTRL.ecpUL));
   $('#ctrl-ecp-bolt').querySelectorAll('[data-eq]').forEach(b => b.classList.toggle('on', b.dataset.eq === 'bolt-' + CTRL.ecpBolt));
 }
+function ctrlIsEcp(){ const t = clean($('#ctrl-type').value); return t ? /^ECP/i.test(t) : /^ECP/i.test(clean($('#ctrl-proj').value)); }
 function ctrlCheckEcp(){
   // 프로젝트명 또는 TYPE이 ECP로 시작하면 추가 점검 질문 표시
-  const proj = CTRL.proj || '', type = CTRL.type || '';
-  const isEcp = /^ECP/i.test(proj.trim()) || /^ECP/i.test(type.trim());
-  $('#ctrl-ecp-ask').style.display = isEcp ? '' : 'none';
-  if (!isEcp) { CTRL.ecpLL = ''; CTRL.ecpUL = ''; CTRL.ecpBolt = ''; ctrlRefreshEcp(); }
+  const isEcp = ctrlIsEcp();
+  $('#ctrl-ecp-ask').style.display = isEcp ? 'block' : 'none';
+  if (!isEcp && (CTRL.ecpLL || CTRL.ecpUL || CTRL.ecpBolt)) { CTRL.ecpLL = ''; CTRL.ecpUL = ''; CTRL.ecpBolt = ''; ctrlRefreshEcp(); ctrlBuildPs(true); }
 }
-function ctrlBuildPs(){
-  // ECP 점검 모두 OK면 P.S에 자동 기재 (기존 P.S 값을 덮어쓰지 않고, ECP 메모만 삽입/제거)
-  const ecp = /^ECP/i.test(CTRL.proj.trim()) || /^ECP/i.test(CTRL.type.trim());
-  if (!ecp) return;
-  const allOk = CTRL.ecpLL === 'ok' && CTRL.ecpUL === 'ok' && CTRL.ecpBolt === 'ok';
-  const ecpNote = 'Arm 떨림 시 Low Link , Upper Link 벨트, 해당 Link 볼트 점검완료';
-  const cur = $('#ctrl-ps').value.replace(ecpNote, '').replace(/^,\s*|,\s*$|\s*,\s*/g, '').trim();
-  const next = allOk ? (cur ? cur + ', ' + ecpNote : ecpNote) : cur;
+const ECP_NOTE = 'Arm 떨림 시 Low Link , Upper Link 벨트, 해당 Link 볼트 점검완료';
+function ctrlBuildPs(off){
+  const allOk = !off && ctrlIsEcp() && CTRL.ecpLL === 'ok' && CTRL.ecpUL === 'ok' && CTRL.ecpBolt === 'ok';
+  const cur = $('#ctrl-ps').value.split(ECP_NOTE).join('').replace(/^\s*,\s*|\s*,\s*$/g, '').trim();
+  const next = allOk ? (cur ? ECP_NOTE + ', ' + cur : ECP_NOTE) : cur;
   $('#ctrl-ps').value = next; CTRL.ps = next;
 }
 function ctrlRender(){
   const proj = $('#ctrl-proj').value; const type = $('#ctrl-type').value;
   CTRL.proj = proj; CTRL.type = type;
+  [['#ctrl-proj',proj],['#ctrl-type',type],['#ctrl-finder',CTRL.finder],['#ctrl-symptom',CTRL.symptom],['#ctrl-found-date',CTRL.foundDate],['#ctrl-req-date',CTRL.reqDate]].forEach(([id,v]) => $(id).classList.toggle('need', !clean(v)));
+  $('#ctrl-plant').classList.toggle('need', !CTRL.plant); $('#ctrl-when').classList.toggle('need', !CTRL.when);
   const lines = [
     `1. 사업장 : ${CTRL.plant}`,
     `2. 발견 날짜 : ${CTRL.foundDate}`,
