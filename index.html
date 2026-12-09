@@ -968,8 +968,10 @@ function formatText(it){
 }
 // 품명 표기: 영문은 대문자 (직접 입력한 품명은 FRAME이 들어가도 그대로)
 const fmtName = n => { n = clean(n); return n ? n.toUpperCase() : ''; };
-// 품번표에서 자동으로 채우는 품명: 프레임/FRAME이 들어가면 '-' (빠른 입력 이름은 그대로)
-const fmtPartName = n => { n = fmtName(n); if (!n || CONFIG.QUICK_NAMES.includes(n)) return n; return /프레임|FRAME/i.test(n) ? '-' : n; };
+// 품번표에서 자동으로 채우는 품명: 프레임 몸체(이름이 FRAME / FRAME MODULE로 끝남, 예: 12CH STD EFEM FRAME MODULE)만 '-'
+//   FRAME이 중간에 들어간 부품(예: FRAME TOP COVER 2)은 그대로. 빠른 입력 이름도 그대로
+const isFrameBody = n => /(프레임|FRAME)(\s*(MODULE|모듈|ASSY|ASS'Y))?\s*$/i.test(n);
+const fmtPartName = n => { n = fmtName(n); if (!n || CONFIG.QUICK_NAMES.includes(n)) return n; return isFrameBody(n) ? '-' : n; };
 // 수량: 칸에는 숫자만, 결과에는 'EA'를 자동으로 붙임
 const qtyText = q => { q = String(q||'').replace(/\D/g,''); return q ? q + ' EA' : ''; };
 const ko = (a,b) => String(a).localeCompare(String(b),'ko');
