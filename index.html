@@ -1633,7 +1633,7 @@ function renderHist(){
   const ST = { wait:'<span class="st wait">대기</span>', dirty:'<span class="st dirty">수정됨</span>', synced:'<span class="st done">동기화 완료</span>' };
   $('#histBody').innerHTML = rows.map((r, i) => { const f = r.f || {}, ss = sheetState(r);
     const site = r.status === 'deleted' ? `<span class="st del">삭제됨</span>${r.everSynced ? '' : '<br><small class="mut">동기화 전 삭제</small>'}` : (ST[r.status] || '');
-    const sheet = ss === 'in' ? `<b>${r.rowNow}행</b>` : ss === 'gone' ? `<span class="st gone">시트에서 삭제됨</span>${r.row ? `<br><small class="mut">마지막 ${r.row}행</small>` : ''}` : ss === 'unk' ? '<span class="mut">확인 안 됨</span>' : '<span class="mut">—</span>';
+    const sheet = ss === 'in' ? `<b>${r.yNow > 2026 ? r.yNow + '년 ' : ''}${r.rowNow}행</b>` : ss === 'gone' ? `<span class="st gone">시트에서 삭제됨</span>${r.row ? `<br><small class="mut">마지막 ${r.row}행</small>` : ''}` : ss === 'unk' ? '<span class="mut">확인 안 됨</span>' : '<span class="mut">—</span>';
     const log = (r.log || []).map(l => `${esc(fmtTs(l.t).slice(5))} <b>${esc(l.a)}</b>`).join('<br>');
     return `<tr class="${r.status === 'deleted' ? 'done' : ''}"><td>${S.hist.length - S.hist.indexOf(r)}</td><td>${esc(r.id)}</td><td>${esc(fmtTs(r.created))}</td><td>${site}</td><td>${sheet}</td><td>${esc(f.plant||'')}</td><td>${esc(f.date)}</td><td>${esc(f.proj)}</td><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td>${esc(f.pn)}</td><td>${esc(f.qty)}</td><td>${esc(f.vendor)}</td>
       <td>${esc([f.b, f.m, f.s].filter(Boolean).join(' > '))}</td><td>${esc(f.when)}</td><td>${esc(f.finder)}</td><td>${esc(f.pub)}</td><td class="wrap">${esc(f.text)}</td><td>${esc(f.act)}</td><td class="wrap">${esc(f.ps)}</td><td class="log">${log}</td></tr>`; }).join('');
@@ -1773,6 +1773,7 @@ function fmtRedate(s, occ){
 }
 const TEAM = { mfg:'제조팀', qc:'품질팀', quality:'품질팀', pur:'구매팀' };
 // 처리완료 기록: 예전 기록(시각 숫자)과 새 기록({t, by, team}) 둘 다 처리
+const noNum = no => { const m = String(no).match(/^(20\d\d)-(\d+)$/); return m ? +m[1] * 1e6 + +m[2] : 2026e6 + (+no || 0); };   // 2027년부터 NO.는 '2027-12' (해마다 1부터) → 최근 해가 위로
 const markOf = no => { const m = S.st.marks[no]; return m == null ? null : typeof m === 'object' ? m : { t:+m || 0 }; };
 const stDone = r => r.done || !!markOf(r.no);
 // 처리자 고르기: 변환기 탭의 발행자 명단(S.pubs)에서 초성 검색. 명단에 있는 이름만 (명단을 한 번도 못 받았으면 직접 입력)
@@ -1914,7 +1915,7 @@ function stRender(){
   rows.forEach(r => { const g = r[gk] || '(빈칸)'; (groups[g] ||= { n: 0, open: 0 }).n++; if (!stDone(r)) groups[g].open++; });
   const gl = Object.entries(groups).sort((a, b) => b[1].open - a[1].open || b[1].n - a[1].n || a[0].localeCompare(b[0]));
   const sel = S.st.grp || '*', shown = sel === '*' ? rows : rows.filter(r => (r[gk] || '(빈칸)') === sel);
-  const byNo = (a, b) => (+b.no || 0) - (+a.no || 0), todo = shown.filter(r => !stDone(r)).sort(byNo), done = shown.filter(stDone).sort(byNo);
+  const byNo = (a, b) => noNum(b.no) - noNum(a.no), todo = shown.filter(r => !stDone(r)).sort(byNo), done = shown.filter(stDone).sort(byNo);
   const chip = (v, lab, g) => `<span class="chip${sel===v?' on':''}" data-stg="${esc(v)}">${esc(lab)}<small>${g.n}건</small>${g.open ? `<small class="open">미처리 ${g.open}</small>` : ''}</span>`;
   // 카드: ① 처리현황 ② 품명 또는 위치 ③ 불량(소분류) ④ 불량내용 → 그 아래 No·발생일·귀책·발견자·담당자·비고
   const card = r => { const m = markOf(r.no), d = r.done || !!m;
