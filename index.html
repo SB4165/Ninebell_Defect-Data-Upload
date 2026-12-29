@@ -71,6 +71,7 @@ textarea:focus,input:focus,select:focus{outline:2px solid var(--acc);outline-off
 .chip{font-size:12px;border:1px solid var(--bd);border-radius:2em;padding:1px 10px;background:var(--bg2);cursor:pointer;color:var(--fg)}
 .chip:hover{border-color:var(--acc)} .chip.on{background:var(--acc-bg);border-color:var(--acc);color:var(--acc)}
 .chip b{font-weight:600}
+.recask{flex:1 1 100%;font-size:12px;font-weight:600;color:var(--warn)}
 .conf{font-size:11px;border-radius:2em;padding:0 8px;font-weight:600}
 .conf.h{background:var(--ok-bg);color:var(--ok)} .conf.m{background:var(--warn-bg);color:var(--warn)} .conf.l{background:var(--err-bg);color:var(--err)}
 .out{padding:12px;display:flex;flex-direction:column}
@@ -411,6 +412,7 @@ const CONFIG = {
   PARTS: { gid: '1577658176', range: 'A1:Z40' },   // 품명/품번 시트: 위 40행에서 제목('품번'/'품명'/'발견자') 열을 찾은 뒤 그 열만 끝까지(행 수 제한 없이) 읽음
   LEDGER:{ names: y=>[`수입공정 부적합 (${y})`,`수입/공정 부적합 (${y})`,`수입공정 부적합(${y})`], gid: '638838738', range: 'K1:S20000', merge: true }, // 관리대장 이력
   MODEL_URL: 'model.json',
+  REC_MIN: 0.6,   // 추천 신뢰도가 이보다 낮으면 발생기인을 자동으로 채우지 않고 추천 버튼에서 고르게 함 (2026-12: 이 구간은 1순위 45%, 3개 안에는 79%)
   UPPER: ['TAP','HOLE','BURR'],         // 대문자로 통일할 소분류
   BIG_COLORS: {                          // 발생기인 대분류별 색상 (구글시트 칩 색상)
     '제조불량':'#d5ecbf', '기구설계불량':'#e5d2f2', '전장설계불량':'#e5d2f2', '제어설계불량':'#e5d2f2',
@@ -942,9 +944,10 @@ function makeItem(p){
 function recommend(it, apply){
   const big = it.vendor ? S.vendorBig[it.vendor] : (it.manualBig ? it.b : null);
   it.recs = Model.predict(it.text, { vendor: it.vendor || null, big, allowed: S.allowed?.size ? S.allowed : null, memo: S.memo });
-  if (apply && !it.manual && it.recs[0]) [it.b, it.m, it.s] = it.recs[0].parts;
-  else if (big && it.b !== big) { it.b = big; it.m = ''; it.s = ''; if (it.recs[0] && !it.manual) [it.b,it.m,it.s] = it.recs[0].parts; }
+  if (apply && !it.manual && it.recs[0]) [it.b, it.m, it.s] = recSure(it.recs) ? it.recs[0].parts : [big || '', '', ''];
+  else if (big && it.b !== big) { it.b = big; it.m = ''; it.s = ''; if (recSure(it.recs) && !it.manual) [it.b,it.m,it.s] = it.recs[0].parts; }
 }
+const recSure = recs => !!recs[0] && recs[0].p >= CONFIG.REC_MIN;
 const actText = a => a === CONFIG.ACT_ASK ? '-' : (a || '');   // 확인필요 → '-'
 function formatText(it){
   return [
@@ -996,7 +999,9 @@ function renderCard(it, i){
   if (it.vendorWarn && !it.vendor) warn.push(`메시지의 업체 '${it.vendorWarn}'을(를) 귀책 목록에서 찾지 못했어요`);
   }
   const top = it.recs[0];
-  const chips = it.recs.map((r,j)=>`<span class="chip${r.parts.join()=== [it.b,it.m,it.s].join()?' on':''}" data-rec="${j}"><b>${esc(r.parts[1])} › ${esc(r.parts[2])}</b> ${Math.round(r.p*100)}%${r.hist?' · 이력':''}</span>`).join('');
+  const pickRec = top && !recSure(it.recs) && !(it.b && it.m && it.s);   // 추천이 확실하지 않아 비워 둔 상태 → 고르라고 안내
+  const mixBig = new Set(it.recs.map(r => r.parts[0])).size > 1;          // 추천끼리 대분류가 다르면 대분류도 보여 줌
+  const chips = (pickRec ? '<span class="recask">추천이 확실하지 않아 비워 뒀어요. 맞는 것을 눌러 주세요.</span>' : '') + it.recs.map((r,j)=>`<span class="chip${r.parts.join()=== [it.b,it.m,it.s].join()?' on':''}" data-rec="${j}"><b>${mixBig ? esc(r.parts[0]) + ' › ' : ''}${esc(r.parts[1])} › ${esc(r.parts[2])}</b> ${Math.round(r.p*100)}%${r.hist?' · 이력':''}</span>`).join('');
   const f = (lab, html) => `<div class="f"><label>${lab}</label>${html}</div>`;
   // P.S 외에 비어 있는 칸은 분홍색으로 '입력 필요' 표시
   const nd = v => clean(v) ? '' : 'need';
@@ -1257,7 +1262,7 @@ cards.addEventListener('change', e => {
   const i = +card.dataset.i, it = S.items[i], k = el.dataset.k;
   if (k==='b') { it.b = el.value; it.m=''; it.s=''; it.manual = true; it.manualBig = true;
     if (it.vendor && S.vendorBig[it.vendor] && S.vendorBig[it.vendor] !== it.b) it.vendor = '';
-    const r = Model.predict(it.text, { big: it.b, allowed:S.allowed, memo:S.memo }); if (r[0]) [,it.m,it.s] = r[0].parts; it.recs = r; return refreshCard(i); }
+    const r = Model.predict(it.text, { big: it.b, allowed:S.allowed, memo:S.memo }); if (recSure(r)) [,it.m,it.s] = r[0].parts; it.recs = r; return refreshCard(i); }
   if (k==='m') { it.m = el.value; it.s=''; it.manual = true; const r = it.recs.find(x=>x.parts[0]===it.b && x.parts[1]===it.m); if (r) it.s = r.parts[2]; return refreshCard(i); }
   if (k==='s') { it.s = el.value; it.manual = true; return refreshCard(i); }
   if (k==='text') { syncKwName(it); if (!it.manual) recommend(it, true); return refreshCard(i); }

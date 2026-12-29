@@ -9,6 +9,7 @@
 
 시트 찾는 방법 (이름이 바뀌어도 동작):
   - 이름이 '수입공정 부적합 (연도)' 꼴인 시트를 모두 찾습니다. ('수입/공정', 괄호 앞 띄어쓰기 차이 허용)
+  - 연도 없는 '수입/공정 부적합'은 2026년부터 여러 해를 계속 쌓는 시트로 보고 함께 학습합니다.
   - 2026년 이후 시트는 그대로, 2025년 시트는 Rev.06 분류명으로 바꿔서 함께 학습합니다.
   - 열 위치는 제목 줄(귀책업체 / 대분류 / 중분류 / 소분류 / 불량내용 / 발생일)을 보고 찾습니다.
 """
@@ -20,7 +21,17 @@ from sklearn.linear_model import LogisticRegression
 
 SHEET_RE = re.compile(r'수입\s*/?\s*공정\s*부적합\s*\(?\s*(\d{4})\s*\)?')
 UPPER = {'TAP': 'TAP', 'HOLE': 'HOLE', 'BURR': 'BURR', 'SPEC': 'SPEC'}
-MIN_ACC = 0.45      # 최근 데이터 검증 정확도가 이보다 낮으면 model.json을 바꾸지 않음 (안전장치)
+BASE_YEAR = 2026    # 연도 없는 시트의 시작 연도
+# 안전장치: 아래에 걸리면 model.json을 바꾸지 않고 실패로 끝냄 (GitHub가 실패 메일을 보냄)
+MIN_ACC = 0.45      # 최근 데이터 검증 정확도가 이보다 낮을 때
+MIN_KEEP = 0.9      # 학습 건수가 지난번의 90%보다 적을 때 (시트가 통째로 빠진 경우)
+MAX_STALE = 45      # 가장 최근 발생일이 45일보다 오래됐을 때
+
+def sheet_year(name):
+    """학습할 시트면 연도, 아니면 None. 연도 없는 이름은 정확히 '수입/공정 부적합'일 때만 (사본·백업 시트 제외)"""
+    m = SHEET_RE.search(name)
+    if m: return int(m.group(1))
+    return BASE_YEAR if re.fullmatch(r'수입/?공정부적합', re.sub(r'\s', '', name)) else None
 
 def norm(s): return re.sub(r'\s+', ' ', str(s).lower()).strip()
 def cl(x):
@@ -76,10 +87,8 @@ def load(src):
     xl = pd.ExcelFile(io.BytesIO(data))
     frames = []
     for name in xl.sheet_names:
-        m = SHEET_RE.search(name)
-        if not m: continue
-        year = int(m.group(1))
-        if year < 2025: continue
+        year = sheet_year(name)
+        if year is None or year < 2025: continue
         d = read_sheet(xl.parse(name, header=None))
         if d is None or not len(d): print(f'  - {name}: 제목 줄을 찾지 못해 건너뜀'); continue
         if year == 2025:
@@ -87,7 +96,7 @@ def load(src):
             d = d[mp.notna()].copy(); d[['b', 'm', 's']] = pd.DataFrame(mp[mp.notna()].tolist(), index=d.index)
         d['year'] = year; frames.append(d)
         print(f'  - {name}: {len(d)}건')
-    if not frames: raise SystemExit('학습할 시트를 찾지 못했습니다 (이름에 "수입공정 부적합 (연도)"가 있어야 함)')
+    if not frames: raise SystemExit('학습할 시트를 찾지 못했습니다 (이름이 "수입/공정 부적합" 또는 "수입/공정 부적합 (연도)"여야 함)')
     df = pd.concat(frames, ignore_index=True)
     df['lab'] = df.b + ' > ' + df.m + ' > ' + df.s
     return df
@@ -126,10 +135,24 @@ class Trainer:
                    'bias': [round(float(x), 3) for x in b], 'feat': feat, 'vendorBig': self.vb},
                   open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
+def check(df, out, today=None):
+    """학습 자료가 빠지지 않았는지 확인. 이상하면 여기서 멈춤 → 기존 model.json 유지"""
+    today = today or pd.Timestamp.now(tz='Asia/Seoul').tz_localize(None).normalize()
+    df['d'] = df.d.where(df.d <= today + pd.Timedelta(days=1))   # 연도를 잘못 쓴 앞날 날짜는 검증 기간 계산에서 제외 (학습에는 사용)
+    rep = os.path.join(os.path.dirname(os.path.abspath(out)), 'model_report.json')
+    prev = json.load(open(rep, encoding='utf-8')).get('rows', 0) if os.path.exists(rep) else 0
+    if len(df) < prev * MIN_KEEP:
+        raise SystemExit(f'학습 건수가 지난번 {prev}건에서 {len(df)}건으로 크게 줄어 model.json을 바꾸지 않습니다. 시트 이름을 확인하세요. '
+                         '(일부러 줄인 것이면 model_report.json의 rows를 새 건수로 고친 뒤 다시 실행)')
+    last = df.d.max()
+    if pd.isna(last) or last < today - pd.Timedelta(days=MAX_STALE):
+        raise SystemExit(f'가장 최근 발생일이 {last}라서 model.json을 바꾸지 않습니다. 올해 시트가 읽히는지 확인하세요.')
+
 def main(src, out='model.json'):
     print('시트 읽는 중...')
     df = load(src)
     print(f'총 {len(df)}건, 분류 {df.lab.nunique()}개')
+    check(df, out)
     # 검증: 최근 60일 데이터를 빼고 학습 → 최근 데이터 맞히는지 확인
     last = df.d.max()
     te = df[df.d > last - pd.Timedelta(days=60)] if pd.notna(last) else df.iloc[0:0]
