@@ -508,6 +508,24 @@ async function loadSheet(cfg, parse, ok){
   if (!got.length) throw new Error('시트를 찾지 못함');
   return got;
 }
+// 참조 탭 왼쪽 표의 'CS/SPARE 용' 제목 아래 항목 (공용자재·CS PART·SPARES_ACM 등, 백로그 표에는 없음): 발주명 + 타입
+//   제목 글자로 열·시작 줄을 찾음. cs:true = 이름이 똑같을 때만 프로젝트로 인정 (불량내용에 '공용자재'가 섞여도 오인하지 않게)
+function parseCs(rows){
+  const out = []; let col = -1, on = false;
+  for (const r of rows) {
+    const c = r.map(clean);
+    if (col < 0) { col = c.findIndex((x,j) => /^(PROJECT DESC|발주명)/i.test(x) && /^타입/.test(c[j+1] || '')); continue; }
+    if (!on) { on = c.slice(0, col + 1).some(x => /^CS\s*\/\s*SPARE/i.test(x)); continue; }
+    if (c[col] && c[col+1]) out.push({ name:c[col], type:c[col+1], k:key(c[col]), cs:true });
+  }
+  return out;
+}
+async function loadCs(){
+  if (MOCK) return [];
+  const Y = new Date().getFullYear();
+  const one = async srcs => { for (const x of srcs) { try { const l = parseCs(await gviz({ ...x, range:'A1:I2000' })); if (l.length) return l; } catch(e) {} } return []; };
+  return (await Promise.all([one([{ sheet:`참조(${Y})` }, { gid:CONFIG.PROJ.gid }]), one([{ sheet:`참조(${Y+1})` }])])).flat();
+}
 function gviz(src){
   if (MOCK) {
     const f = src===CONFIG.REF?'ref_AD_AF':src===CONFIG.PROJ?'proj_L_M':src===CONFIG.PARTS?'parts_C_D':null;
@@ -700,7 +718,7 @@ async function loadAll(){
   setStatus();
   const jobs = [
     loadSheet(CONFIG.REF, parseRef, x=>x.cats.length>0).then(([x])=>{ S.cats=x.cats; S.vendors=x.vendors; buildTree(); S.ld.ref=true; }).catch(()=>S.ld.ref=false),
-    loadSheet(CONFIG.PROJ, parseProj, x=>x.length>0).then(list=>{ const m=new Map(); list.flat().forEach(p=>{ if(!m.has(p.k)) m.set(p.k,p); }); S.proj=[...m.values()]; S.ld.proj=true; }).catch(()=>S.ld.proj=false),
+    Promise.all([loadSheet(CONFIG.PROJ, parseProj, x=>x.length>0), loadCs()]).then(([list, cs])=>{ const m=new Map(); if (!cs.length) cs = S.proj.filter(p=>p.cs); [...list.flat(), ...cs].forEach(p=>{ if(!m.has(p.k)) m.set(p.k,p); }); S.proj=[...m.values()]; S.ld.proj=true; }).catch(()=>S.ld.proj=false),
     loadParts().then(x=>{ S.parts=x.parts; S.finders=x.finders; S.pubs=x.pubs||[]; S.ld.parts=true; }).catch(()=>S.ld.parts=false),
     fetch('model_report.json?t=' + Date.now()).then(r=>r.ok?r.json():null).then(r=>{ S.report=r; }).catch(()=>{}),
     fetch(CONFIG.MODEL_URL).then(r=>r.json()).then(m=>{ Model.m=m; S.ld.model=true; }).catch(()=>S.ld.model=false),
@@ -731,10 +749,11 @@ function splitQty(cur){
 const PO_RE = /\bPO[-_][A-Z0-9][A-Z0-9_-]*/i;
 const KW  = s => /EFEM/i.test(s) ? 'EFEM' : /PROCESS|프로세스/i.test(s) ? 'PROCESS' : '';
 
-function findProject(line){
+function findProject(line, exact){   // exact: '프로젝트명 :' 값이나 직접 입력한 칸 → CS/SPARE 항목(공용자재 등)도 이름이 같으면 인정
   const L = key(line); let best = null;
+  if (exact) { const c = S.proj.find(p => p.cs && p.k === L); if (c) return { name: c.name, raw: c.name }; }
   for (const p of S.proj) {
-    if (p.k.length < 3) continue;
+    if (p.cs || p.k.length < 3) continue;
     const i = L.indexOf(p.k); if (i < 0) continue;
     const nx = L[i + p.k.length] || '';
     if (/[0-9]/.test(nx) && /[0-9]$/.test(p.k)) continue;  // CC04-15 ↔ CC04-157 혼동 방지
@@ -746,7 +765,9 @@ function findProject(line){
 }
 function projectType(name, kw){
   const k = key(name);
-  let cands = S.proj.filter(p => p.k === k || p.k.startsWith(k));
+  const same = S.proj.find(p => p.k === k);
+  if (same?.cs) return { type:same.type, list:[same.type] };
+  let cands = S.proj.filter(p => !p.cs && (p.k === k || p.k.startsWith(k)));
   if (!cands.length) return { type:'', list:[] };
   let pick = cands[0];
   if (kw) pick = cands.find(p => key(p.name+p.type).includes(kw)) || pick;
@@ -756,6 +777,9 @@ function projectType(name, kw){
   const list = [...new Set(cands.map(c=>c.type))];
   return { type, list };
 }
+// CS/SPARE 항목을 골라도 이미 적힌 PO 번호는 장비타입에 그대로 둠
+const isPo = t => /^PO[-_]/i.test(clean(t));
+const keepPo = (name, cur) => isPo(cur) && S.proj.some(p => p.cs && p.k === key(name));
 function findParts(line){
   const out = [];
   const toks = line.match(/[A-Za-z0-9][A-Za-z0-9_\-().#]*[A-Za-z0-9)]/g) || [];
@@ -818,7 +842,7 @@ function parseMessage(text){
       const k = lab[1].replace(/\s/g,''), val = lab[2].trim();
       if (!val) continue;                                  // '3. 수량 : ' 처럼 비어 있으면 건너뜀
       if (/^(프로젝트|발주명)/.test(k)) {   // 'ECP248, ECP263' 처럼 여러 개면 목록으로 (나중에 건별로 나눔)
-        const list = splitList(val).map(v => { const po = v.match(PO_RE); return po ? { po: po[0].toUpperCase() } : { proj: findProject(v) || { name: v.toUpperCase(), raw: v, unknown: true } }; });
+        const list = splitList(val).map(v => { const po = v.match(PO_RE); return po ? { po: po[0].toUpperCase() } : { proj: findProject(v, true) || { name: v.toUpperCase(), raw: v, unknown: true } }; });
         if (list[0].po) cur.po = list[0].po; else cur.proj = list[0].proj;
         cur.projList = list.length > 1 ? list : null;
       }
@@ -1177,7 +1201,7 @@ function pickPart(i, pn){
 // 프로젝트를 목록에서 고르면 장비타입도 같이 채움 (같은 프로젝트에 TYPE이 여러 개면 고른 것으로)
 function pickProj(i, name, type){
   const it = S.items[i], pt = projectType(name, '');
-  it.proj = name; it.projPick = name; it.type = type || pt.type || it.type; it.types = pt.list; it.projUnknown = false; refreshCard(i);
+  it.proj = name; it.projPick = name; if (keepPo(name, it.type)) it.types = []; else { it.type = type || pt.type || it.type; it.types = pt.list; } it.projUnknown = false; refreshCard(i);
 }
 function pickVendor(i, name){
   const it = S.items[i]; it.vendor = name;
@@ -1268,7 +1292,7 @@ cards.addEventListener('change', e => {
   if (k==='text') { syncKwName(it); if (!it.manual) recommend(it, true); return refreshCard(i); }
   // 프로젝트를 직접 쳤을 때만 TYPE 맞춤. 목록을 눌러 고르는 중이면(칸을 벗어나며 change가 먼저 옴) 고른 값이 우선 → 잠깐 기다렸다 확인
   if (k==='proj') { setTimeout(() => { const j = S.items.indexOf(it); if (j < 0 || (it.projPick && it.projPick === it.proj)) return;
-    const pj = findProject(it.proj); const pt = projectType(pj?.name || it.proj, KW(it.proj) || ''); it.type = pt.type || it.type; it.types = pt.list; it.projUnknown = !pt.type; refreshCard(j); }, 250); return; }
+    const pj = findProject(it.proj, true); const pt = projectType(pj?.name || it.proj, KW(it.proj) || ''); if (keepPo(pj?.name || it.proj, it.type)) it.types = []; else { it.type = pt.type || it.type; it.types = pt.list; } it.projUnknown = !pt.type; refreshCard(j); }, 250); return; }
   // 품번을 직접 쳤을 때만 품명 맞춤. 목록을 눌러 고르는 중이면 고른 값이 우선 → 잠깐 기다렸다 확인
   if (k==='pn') { setTimeout(() => { const j = S.items.indexOf(it); if (j < 0 || (it.pnPick && it.pnPick === it.pn)) return;
     const p = S.parts.get(key(it.pn)); if (p) { if (!kwName(it.text)) it.name = fmtPartName(p.name); it.partUnknown = false; } refreshCard(j); }, 250); return; }
@@ -1696,7 +1720,7 @@ async function editRow(x){
     g('b').onchange = () => { fill(g('m'), Object.keys(S.tree[g('b').value]||{})); fill(g('s'), (S.tree[g('b').value]||{})[g('m').value]||[]); };
     g('m').onchange = () => fill(g('s'), (S.tree[g('b').value]||{})[g('m').value]||[]);
     dateInput(g('date'));   // 발생일: 20261002 처럼 쳐도 2026.10.02 로
-    projCombo(g('proj'), t => { if (t) g('type').value = t; });   // 발주 프로젝트명: 목록 검색, 고르면 TYPE도 채움
+    projCombo(g('proj'), t => { if (t && !keepPo(g('proj').value, g('type').value)) g('type').value = t; });   // 발주 프로젝트명: 목록 검색, 고르면 TYPE도 채움
     listCombo(g('pn'), partDDHtml, '품번 검색 (2글자부터)', n => { if (n) g('name').value = n; });   // 품번: 고르면 품명도 채움
     // 귀책업체: 목록에서만 (똑같지 않으면 칸을 벗어날 때 지움)
     listCombo(g('vendor'), q => vendorMatches(q).map((v,j)=>`<div data-v="${esc(v.name)}" data-t="${esc(v.big)}" class="${j===0?'act':''}">${esc(v.name)}<small>${esc(v.big)}</small></div>`).join('') || '<div><small>결과 없음</small></div>', '업체명 초성 검색 (예: ㅇㅍ)');
